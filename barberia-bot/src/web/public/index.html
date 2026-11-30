@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel Barbería</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="marca"><span class="logo">💈</span><div><strong id="nombreNegocio">Barbería</strong><small id="estadoMini">Cargando…</small></div></div>
+    <nav class="pestanas" id="pestanas">
+      <button data-p="agenda" class="activa">Agenda</button>
+      <button data-p="clientes">Clientes</button>
+      <button data-p="recordatorios">Recordatorios</button>
+      <button data-p="config">Configuración</button>
+      <button data-p="whatsapp">WhatsApp</button>
+      <button data-p="simulador" id="tabSimulador" hidden>Simulador</button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="avisoConfig" class="aviso" hidden>
+      Primero llena la pestaña <a href="#" data-ir="config">Configuración</a> con los datos de la barbería (horario, barberos, servicios y precios).
+    </div>
+
+    <!-- AGENDA -->
+    <section id="p-agenda" class="panel activo">
+      <div class="cabecera">
+        <h1>Cortes del día</h1>
+        <div class="controles">
+          <button class="sec" id="diaAnterior" aria-label="Día anterior">◀</button>
+          <input type="date" id="fechaAgenda">
+          <button class="sec" id="diaSiguiente" aria-label="Día siguiente">▶</button>
+          <button class="sec" id="hoyBtn">Hoy</button>
+        </div>
+      </div>
+      <div class="resumen" id="resumenAgenda"></div>
+      <div id="listaAgenda"></div>
+      <div class="acciones no-imprimir">
+        <button id="imprimirAgenda" class="sec">Imprimir</button>
+        <a id="csvAgenda" class="boton sec" href="#">Descargar Excel (CSV)</a>
+        <button id="enviarAgenda" class="sec">Enviarla por WhatsApp</button>
+      </div>
+
+      <details class="tarjeta no-imprimir" id="nuevaCitaBox">
+        <summary>➕ Agendar cita manualmente</summary>
+        <form id="formCita" class="rejilla">
+          <label>Teléfono del cliente<input name="telefono" required placeholder="3001234567"></label>
+          <label>Nombre<input name="nombre" placeholder="Opcional si ya existe"></label>
+          <label>Servicio<select name="servicio" id="citaServicio"></select></label>
+          <label>Barbero<select name="barbero" id="citaBarbero"></select></label>
+          <label>Fecha<input type="date" name="fecha" id="citaFecha" required></label>
+          <label>Hora<select name="hora" id="citaHora" required></select></label>
+          <label class="ancho">Notas<input name="notas" placeholder="Ej: degradado bajo"></label>
+          <div class="ancho"><button type="submit">Guardar cita</button></div>
+        </form>
+      </details>
+    </section>
+
+    <!-- CLIENTES -->
+    <section id="p-clientes" class="panel">
+      <div class="cabecera">
+        <h1>Clientes</h1>
+        <input type="search" id="buscarCliente" placeholder="Buscar por nombre o teléfono">
+      </div>
+      <div class="dos-columnas">
+        <div>
+          <div id="listaClientes" class="lista"></div>
+          <details class="tarjeta">
+            <summary>➕ Agregar cliente</summary>
+            <form id="formCliente" class="rejilla">
+              <label>Teléfono (WhatsApp)<input name="telefono" required placeholder="3001234567"></label>
+              <label>Nombre<input name="nombre"></label>
+              <label>Fecha del último corte<input type="date" name="ultimo_corte"></label>
+              <label>Barbero preferido<select name="barbero_preferido" class="selBarberos"></select></label>
+              <label>Recordar cada (días)<input type="number" name="intervalo_dias" min="5" max="90" placeholder="15"></label>
+              <label>Notas<input name="notas" placeholder="Ej: le gusta el degradado"></label>
+              <div class="ancho"><button type="submit">Guardar cliente</button></div>
+            </form>
+          </details>
+          <details class="tarjeta">
+            <summary>📥 Importar lista de clientes (Excel / CSV)</summary>
+            <p class="ayuda">Guarda tu Excel como CSV con las columnas <code>telefono, nombre, ultimo_corte, barbero_preferido, notas</code>. La fecha puede ser 14/11/2026 o 2026-11-14. <a href="plantilla-clientes.csv" download>Descargar plantilla</a></p>
+            <input type="file" id="archivoCSV" accept=".csv,text/csv">
+            <div id="resultadoImport" class="ayuda"></div>
+          </details>
+        </div>
+        <div id="detalleCliente" class="tarjeta vacio">Selecciona un cliente para ver su ficha, su memoria y toda la conversación.</div>
+      </div>
+    </section>
+
+    <!-- RECORDATORIOS -->
+    <section id="p-recordatorios" class="panel">
+      <div class="cabecera"><h1>Recordatorios</h1></div>
+      <p class="ayuda" id="explicaRecordatorios"></p>
+      <div class="tarjeta">
+        <h2>Les toca recordatorio hoy</h2>
+        <div id="listaPendientes"></div>
+        <button id="enviarRecordatorios">Enviar ahora</button>
+      </div>
+      <div class="tarjeta">
+        <h2>Clientes sin fecha de último corte</h2>
+        <p class="ayuda">A estos clientes no se les puede calcular el recordatorio. Ponles la fecha en su ficha (pestaña Clientes); cuando reserven por WhatsApp se llena sola.</p>
+        <div id="listaSinFecha"></div>
+      </div>
+    </section>
+
+    <!-- CONFIGURACIÓN / FORMULARIO DE DATOS -->
+    <section id="p-config" class="panel">
+      <div class="cabecera"><h1>Datos de la barbería</h1></div>
+      <p class="ayuda">Esta información es la que usa el asistente para responder. Mientras más completa, mejor responde.</p>
+      <form id="formConfig">
+        <fieldset class="tarjeta"><legend>1. Negocio</legend>
+          <div class="rejilla">
+            <label>Nombre de la barbería *<input name="nombre" required></label>
+            <label>Dirección<input name="direccion"></label>
+            <label class="ancho">Cómo llegar / referencias<input name="como_llegar" placeholder="Ej: frente al parque, local 3"></label>
+            <label>WhatsApp del dueño (recibe la agenda y los avisos)<input name="telefono_dueno" placeholder="3001234567"></label>
+            <label>Código de país<input name="codigo_pais" placeholder="57"></label>
+            <label>Zona horaria<input name="zona_horaria" placeholder="America/Bogota"></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="tarjeta"><legend>2. Horario de atención</legend>
+          <div id="tablaHorario" class="horario"></div>
+        </fieldset>
+
+        <fieldset class="tarjeta"><legend>3. Barberos</legend>
+          <div id="listaBarberos"></div>
+          <button type="button" class="sec" id="agregarBarbero">+ Agregar barbero</button>
+        </fieldset>
+
+        <fieldset class="tarjeta"><legend>4. Servicios y precios</legend>
+          <div id="listaServicios"></div>
+          <button type="button" class="sec" id="agregarServicio">+ Agregar servicio</button>
+        </fieldset>
+
+        <fieldset class="tarjeta"><legend>5. Recordatorios y agenda</legend>
+          <div class="rejilla">
+            <label>Recordar a los clientes cada (días)<input type="number" name="intervalo_recordatorio_dias" min="5" max="90"></label>
+            <label>Hora de enviar recordatorios<input type="time" name="hora_recordatorios"></label>
+            <label>Máx. recordatorios si no responde<input type="number" name="max_recordatorios_por_ciclo" min="1" max="5"></label>
+            <label>Días antes de insistir<input type="number" name="dias_entre_insistencias" min="2" max="30"></label>
+            <label>Hora de enviar la agenda del día<input type="time" name="hora_agenda_diaria"></label>
+            <label class="check"><input type="checkbox" name="recordatorio_dia_antes"> Recordar la cita el día anterior</label>
+            <label>Hora del recordatorio del día anterior<input type="time" name="hora_recordatorio_dia_antes"></label>
+            <label>Intervalo entre turnos (min)<input type="number" name="intervalo_slots_min" min="5" max="120"></label>
+            <label>Anticipación mínima para reservar (min)<input type="number" name="anticipacion_min_minutos" min="0"></label>
+            <label>Reservar hasta con (días)<input type="number" name="dias_max_reserva" min="1" max="120"></label>
+            <label>Si el dueño responde a mano, pausar el bot (horas)<input type="number" name="pausa_bot_horas" min="0" max="72"></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="tarjeta"><legend>6. Cómo debe hablar el asistente</legend>
+          <div class="rejilla">
+            <label class="ancho">Tono<textarea name="tono" rows="2"></textarea></label>
+            <label class="ancho">Política de cancelación<textarea name="politica_cancelacion" rows="2"></textarea></label>
+            <label class="ancho">Información adicional (medios de pago, parqueadero, promociones vigentes…)<textarea name="info_adicional" rows="3"></textarea></label>
+            <label class="ancho">Mensaje si la IA no está disponible<textarea name="mensaje_sin_ia" rows="2"></textarea></label>
+          </div>
+        </fieldset>
+        <div class="acciones fija"><button type="submit">Guardar configuración</button><span id="estadoGuardado"></span></div>
+      </form>
+    </section>
+
+    <!-- WHATSAPP -->
+    <section id="p-whatsapp" class="panel">
+      <div class="cabecera"><h1>Conexión con WhatsApp</h1></div>
+      <div class="tarjeta" id="cajaWhatsapp"></div>
+      <div class="tarjeta"><h2>Actividad reciente</h2><div id="eventos" class="eventos"></div></div>
+    </section>
+
+    <!-- SIMULADOR -->
+    <section id="p-simulador" class="panel">
+      <div class="cabecera"><h1>Simulador de chat</h1></div>
+      <p class="ayuda">Escribe como si fueras un cliente para probar el asistente sin usar WhatsApp real.</p>
+      <div class="dos-columnas">
+        <div class="tarjeta telefono">
+          <div class="rejilla">
+            <label>Teléfono del cliente de prueba<input id="simTelefono" value="3001112233"></label>
+            <label>Nombre en WhatsApp<input id="simNombre" value="Carlos"></label>
+          </div>
+          <div id="simChat" class="chat"></div>
+          <form id="simForm" class="envio"><input id="simTexto" placeholder="Escribe un mensaje…" autocomplete="off"><button>Enviar</button></form>
+        </div>
+        <div class="tarjeta">
+          <h2>Mensajes que recibe el dueño / barberos</h2>
+          <div id="simSalientes" class="eventos"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
