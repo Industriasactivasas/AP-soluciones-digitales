@@ -5,7 +5,7 @@ import { entorno } from '../config.js';
 let cliente = null;
 
 export function claude() {
-  if (!entorno.hayIA) return null;
+  if (!entorno.hayIA || entorno.asistente === 'guiado') return null;
   if (!cliente) cliente = new Anthropic({ maxRetries: 3, timeout: 120_000 });
   return cliente;
 }

@@ -75,6 +75,9 @@ export function abrirBD(ruta = path.join(entorno.carpetaDatos, 'barberia.db')) {
       fecha TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     );
   `);
+  // Migraciones de versiones anteriores
+  const columnas = db.prepare('PRAGMA table_info(clientes)').all().map((c) => c.name);
+  if (!columnas.includes('estado_chat')) db.exec('ALTER TABLE clientes ADD COLUMN estado_chat TEXT');
   return db;
 }
 
@@ -131,7 +134,7 @@ export function normalizarTelefono(telefono, codigoPais = negocio().codigo_pais)
 
 const CAMPOS_CLIENTE = ['nombre', 'nombre_perfil', 'barbero_preferido', 'ultimo_corte', 'intervalo_dias',
   'recordatorios_activos', 'ultimo_recordatorio', 'recordatorios_ciclo', 'memoria', 'preferencias',
-  'notas', 'bot_pausado_hasta', 'memoria_actualizada'];
+  'notas', 'bot_pausado_hasta', 'memoria_actualizada', 'estado_chat'];
 
 export function clientePorTelefono(telefono) {
   return bd().prepare('SELECT * FROM clientes WHERE telefono = ?').get(normalizarTelefono(telefono));

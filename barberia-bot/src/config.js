@@ -18,6 +18,8 @@ export const entorno = {
   puerto: Number(process.env.PUERTO || 3000),
   host: process.env.HOST || '127.0.0.1',
   clavepanel: process.env.PANEL_CLAVE || '',
+  // 'auto' = usa IA si hay clave, si no el asistente guiado | 'guiado' = nunca usa IA | 'ia'
+  asistente: (process.env.ASISTENTE || 'auto').toLowerCase(),
   modelo: process.env.CLAUDE_MODELO || 'claude-opus-5-5',
   esfuerzo: process.env.CLAUDE_ESFUERZO || 'low',
   respaldoModelos: bool(process.env.CLAUDE_RESPALDO, true),
@@ -67,5 +69,4 @@ export const NEGOCIO_POR_DEFECTO = {
   tono: 'Cercano y amable, tutea al cliente, frases cortas como en WhatsApp, máximo 1 o 2 emojis.',
   politica_cancelacion: 'Si no puedes asistir, avísanos con al menos 2 horas de anticipación.',
   info_adicional: 'Medios de pago: efectivo y transferencia.',
-  mensaje_sin_ia: '¡Hola! Gracias por escribirnos. En un momento te atendemos por aquí.',
 };

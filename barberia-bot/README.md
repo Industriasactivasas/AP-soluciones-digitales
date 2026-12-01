@@ -7,16 +7,24 @@ Sistema que se instala en un computador de la barbería, se conecta a su WhatsAp
 3. **Envía recordatorios cada 15 días** (configurable) a quienes no han vuelto a cortarse, personalizados según su memoria.
 4. **Arma la lista diaria de cortes reservados** y la manda por WhatsApp al dueño (y a cada barbero su parte) todas las mañanas. También se ve, imprime y descarga en Excel desde el panel.
 
+## Funciona solo, sin depender de nadie
+
+- Corre en el computador de la barbería. No necesita a quien lo instaló ni ninguna conversación abierta.
+- **No necesita IA ni pagos mensuales.** Por defecto atiende en **modo guiado**: menús numerados que entienden fechas y horas escritas normal ("mañana a las 3pm", "el sábado en la tarde", "15/12 a las 4 y media"). Agenda, cambia y cancela citas, da precios, horario y dirección, y pasa el chat a un barbero cuando se lo piden.
+- La IA es **opcional**: si se agrega una clave, las respuestas son más naturales y se resume la memoria de cada cliente. Si la IA falla (sin saldo, sin internet), el sistema vuelve solo al modo guiado.
+- Lo único que necesita: el computador encendido con internet y el WhatsApp de la barbería vinculado.
+
 ## Agentes
 
 | Agente | Qué hace | Archivo |
 |---|---|---|
-| Recepcionista | Conversa con el cliente. Usa herramientas para ver disponibilidad, crear, reprogramar y cancelar citas, guardar datos del cliente, dejar de enviar recordatorios o pasar el chat a una persona. | `src/agents/recepcionista.js` |
-| Memoria | Después de cada conversación resume lo hablado y actualiza la ficha del cliente, para no olvidar nada aunque pasen meses. | `src/agents/memoria.js` |
+| Asistente guiado (sin IA) | Conversación por menús: agenda, cambia y cancela citas, precios, horario, baja de recordatorios y paso a un barbero. | `src/agents/guiado.js` + `src/interprete.js` |
+| Recepcionista con IA (opcional) | Conversa con el cliente. Usa herramientas para ver disponibilidad, crear, reprogramar y cancelar citas, guardar datos del cliente, dejar de enviar recordatorios o pasar el chat a una persona. | `src/agents/recepcionista.js` |
+| Memoria con IA (opcional) | Después de cada conversación resume lo hablado y actualiza la ficha del cliente, para no olvidar nada aunque pasen meses. | `src/agents/memoria.js` |
 | Recordatorios | Detecta quién cumplió su ciclo de 15 días sin cita y redacta un mensaje personalizado. | `src/agents/recordatorios.js` |
 | Agenda diaria | Arma la lista de cortes del día por barbero, con las notas de cada cliente. | `src/agents/agenda-diaria.js` |
 
-Los agentes usan la API de Claude (Anthropic). La agenda nunca la "inventa" la IA: las horas libres y las reservas se validan en la base de datos (horario, descansos, días libres de cada barbero, citas cruzadas).
+Los agentes con IA usan la API de Claude (Anthropic) solo si se configura una clave. En todos los modos, cada mensaje queda guardado y la agenda nunca la "inventa" la IA: las horas libres y las reservas se validan en la base de datos (horario, descansos, días libres de cada barbero, citas cruzadas).
 
 ## Funciones extra incluidas
 
@@ -27,13 +35,12 @@ Los agentes usan la API de Claude (Anthropic). La agenda nunca la "inventa" la I
 - El dueño puede escribirle `agenda` o `agenda mañana` al WhatsApp del negocio para recibir la lista.
 - Si el computador estuvo apagado a la hora programada, la tarea se hace al encenderlo (sin escribir de noche).
 - Los recordatorios masivos salen espaciados para cuidar el número de bloqueos.
-- Sin clave de IA el sistema sigue funcionando (panel, agenda, recordatorios con plantilla); el bot solo saluda y avisa al dueño.
 
 ## Instalación (una sola vez)
 
 1. Instala **Node.js 22 o superior** desde https://nodejs.org (versión LTS).
 2. Copia la carpeta `barberia-bot` al computador de la barbería.
-3. Copia `.env.example` como `.env` y pon tu clave en `ANTHROPIC_API_KEY` (se crea en https://console.anthropic.com).
+3. (Opcional) Copia `.env.example` como `.env`. Solo si quieres IA, pon una clave en `ANTHROPIC_API_KEY`. Sin clave funciona en modo guiado.
 4. Abre el sistema:
    - **Windows:** doble clic en `iniciar-windows.bat`.
    - **Mac/Linux:** `./iniciar-mac-linux.sh`

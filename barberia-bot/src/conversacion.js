@@ -7,6 +7,7 @@ import {
 } from './db.js';
 import { entorno } from './config.js';
 import { responder } from './agents/recepcionista.js';
+import { responderGuiado } from './agents/guiado.js';
 import { actualizarMemoria } from './agents/memoria.js';
 import { textoAgenda } from './agents/agenda-diaria.js';
 import { describirError } from './agents/claude.js';
@@ -53,31 +54,38 @@ export function crearConversacion(canal) {
     }, inmediato ? 1000 : 3 * 60_000));
   }
 
+  /** Texto de los mensajes del cliente que aún no tienen respuesta. */
+  function textoPendiente(clienteId) {
+    const ultimoNoCliente = bd().prepare(`SELECT MAX(id) AS id FROM mensajes WHERE cliente_id = ? AND rol != 'cliente'`).get(clienteId)?.id || 0;
+    return bd().prepare(`SELECT texto FROM mensajes WHERE cliente_id = ? AND rol = 'cliente' AND id > ? ORDER BY id`)
+      .all(clienteId, ultimoNoCliente).map((m) => m.texto).join('\n');
+  }
+
+  let ultimoAvisoFalloIA = 0;
+
   async function procesar(clienteId) {
     const cliente = clientePorId(clienteId);
     if (botPausado(cliente)) return;
-    if (!entorno.hayIA) {
-      // Sin IA: responde el mensaje de bienvenida (máximo uno cada 12 h) y avisa al dueño.
-      const cfg = negocio();
-      const reciente = bd().prepare(`SELECT 1 FROM mensajes WHERE cliente_id = ? AND rol = 'bot'
-        AND fecha > ?`).get(clienteId, new Date(Date.now() - 12 * 3600_000).toISOString());
-      if (!reciente) {
-        await enviarYGuardar(clienteId, cliente.telefono, cfg.mensaje_sin_ia);
-        await avisarDueno(`💬 Nuevo mensaje de ${cliente.nombre || cliente.nombre_perfil || cliente.telefono} (la IA no está configurada).`);
-      }
-      return;
-    }
+    const pendiente = textoPendiente(clienteId);
+    if (!pendiente) return;
+
+    const usarIA = entorno.hayIA && entorno.asistente !== 'guiado';
     let r;
-    try {
-      r = await responder(clienteId);
-    } catch (e) {
-      const detalle = describirError(e);
-      registrarEvento('recepcionista_error', `cliente ${clienteId}: ${detalle}`);
-      actualizarCliente(clienteId, { bot_pausado_hasta: new Date(Date.now() + 3600_000).toISOString() });
-      await enviarYGuardar(clienteId, cliente.telefono, negocio().mensaje_sin_ia);
-      await avisarDueno(`⚠️ El asistente no pudo responder a ${cliente.nombre || cliente.telefono} (${detalle}). Atiéndelo directamente por favor.`);
-      return;
+    if (usarIA) {
+      try {
+        r = await responder(clienteId);
+      } catch (e) {
+        // Si la IA falla (sin saldo, sin internet, clave vencida...), contesta el asistente guiado.
+        const detalle = describirError(e);
+        registrarEvento('recepcionista_error', `cliente ${clienteId}: ${detalle} -> se usa el asistente guiado`);
+        if (Date.now() - ultimoAvisoFalloIA > 6 * 3600_000) {
+          ultimoAvisoFalloIA = Date.now();
+          await avisarDueno(`⚠️ La IA no está respondiendo (${detalle}). El asistente sigue atendiendo en modo guiado (menús).`);
+        }
+      }
     }
+    if (!r) r = responderGuiado(clienteId, pendiente);
+
     if (r.texto) await enviarYGuardar(clienteId, cliente.telefono, r.texto);
     for (const aviso of r.avisosDueno) await avisarDueno(aviso);
     if (r.pasarAHumano) {
@@ -86,7 +94,7 @@ export function crearConversacion(canal) {
       registrarEvento('pasado_a_humano', `cliente ${clienteId}: ${r.pasarAHumano}`);
       await avisarDueno(`🙋 ${cliente.nombre || cliente.nombre_perfil || cliente.telefono} (+${cliente.telefono}) necesita atención personal: ${r.pasarAHumano}. El asistente queda en pausa con este cliente ${horas} h.`);
     }
-    programarMemoria(clienteId, r.huboReserva);
+    if (usarIA) programarMemoria(clienteId, r.huboReserva);
   }
 
   async function comandoDueno(texto) {

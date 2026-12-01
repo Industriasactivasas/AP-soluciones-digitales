@@ -77,7 +77,7 @@ export function crearServidor({ canal, conversacion, tareas }) {
     const cfg = negocio();
     res.json({
       whatsapp: canal.estado,
-      ia: entorno.hayIA,
+      ia: entorno.hayIA && entorno.asistente !== 'guiado',
       modelo: entorno.modelo,
       negocio: cfg.nombre,
       hoy: ahora(cfg.zona_horaria),

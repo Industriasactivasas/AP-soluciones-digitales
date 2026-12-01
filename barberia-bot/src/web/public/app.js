@@ -60,7 +60,7 @@ async function cargarEstado() {
   $('#nombreNegocio').textContent = estado.negocio;
   const w = estado.whatsapp;
   const partes = [w.modo === 'simulador' ? 'Simulador' : w.conectado ? `WhatsApp conectado${w.numero ? ` (+${w.numero})` : ''}` : 'WhatsApp desconectado'];
-  partes.push(estado.ia ? 'IA activa' : 'IA sin configurar');
+  partes.push(estado.ia ? 'Asistente con IA' : 'Asistente guiado (sin IA)');
   $('#estadoMini').textContent = partes.join(' · ');
   $('#tabSimulador').hidden = w.modo !== 'simulador';
   $('#avisoConfig').hidden = estado.configurado;
@@ -377,7 +377,7 @@ function pintarWhatsapp() {
   } else {
     html = `<p class="estado-mal">Conectando…</p><p class="ayuda">${esc(w.detalle || 'Iniciando WhatsApp, espera unos segundos.')}</p>`;
   }
-  html += `<p class="ayuda">Asistente de IA: ${estado.ia ? `activo (${esc(estado.modelo)})` : '<b>sin configurar</b> — agrega tu ANTHROPIC_API_KEY en el archivo .env. Mientras tanto solo responde un saludo y te avisa.'}</p>`;
+  html += `<p class="ayuda">Asistente: ${estado.ia ? `con IA (${esc(estado.modelo)}). Si la IA falla, sigue atendiendo en modo guiado.` : '<b>modo guiado</b> (menús, sin IA y sin costo). Agenda, cambia y cancela citas, y entiende fechas y horas escritas normal. Para respuestas más naturales puedes agregar una clave de IA en el archivo .env (opcional).'}</p>`;
   $('#cajaWhatsapp').innerHTML = html;
   $('#eventos').innerHTML = estado.eventos.map((e) => `<div><time>${fechaHora(e.fecha)}</time><b>${esc(e.tipo)}</b> ${esc(e.detalle)}</div>`).join('');
 }

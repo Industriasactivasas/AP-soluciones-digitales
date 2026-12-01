@@ -15,7 +15,7 @@ const app = crearServidor({ canal, conversacion, tareas });
 app.listen(entorno.puerto, entorno.host, () => {
   const url = `http://${entorno.host === '0.0.0.0' ? 'localhost' : entorno.host}:${entorno.puerto}`;
   console.log(`\n💈 ${negocio().nombre} — panel abierto en ${url}`);
-  console.log(`   WhatsApp: modo ${entorno.modoWhatsapp} | IA: ${entorno.hayIA ? entorno.modelo : 'NO configurada (agrega ANTHROPIC_API_KEY en .env)'}\n`);
+  console.log(`   WhatsApp: modo ${entorno.modoWhatsapp} | Asistente: ${entorno.hayIA && entorno.asistente !== 'guiado' ? `con IA (${entorno.modelo})` : 'guiado (sin IA)'}\n`);
 });
 
 tareas.iniciar();
