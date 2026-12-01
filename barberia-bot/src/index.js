@@ -9,7 +9,8 @@ import { crearServidor } from './web/server.js';
 abrirBD();
 const canal = new CanalWhatsApp(entorno.modoWhatsapp);
 const conversacion = crearConversacion(canal);
-const tareas = crearTareas(canal, conversacion);
+const tareas = crearTareas(canal);
+conversacion.tareas = tareas;
 const app = crearServidor({ canal, conversacion, tareas });
 
 app.listen(entorno.puerto, entorno.host, () => {

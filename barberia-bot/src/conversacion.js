@@ -9,9 +9,8 @@ import { entorno } from './config.js';
 import { responder } from './agents/recepcionista.js';
 import { responderGuiado } from './agents/guiado.js';
 import { actualizarMemoria } from './agents/memoria.js';
-import { textoAgenda } from './agents/agenda-diaria.js';
+import { manejarConfirmacion, procesarMensajeDueno } from './respuestas.js';
 import { describirError } from './agents/claude.js';
-import { ahora, sumarDias } from './tiempo.js';
 
 const temporizadores = new Map(); // agrupar mensajes seguidos por cliente
 const temporizadoresMemoria = new Map();
@@ -70,8 +69,8 @@ export function crearConversacion(canal) {
     if (!pendiente) return;
 
     const usarIA = entorno.hayIA && entorno.asistente !== 'guiado';
-    let r;
-    if (usarIA) {
+    let r = manejarConfirmacion(clienteId, pendiente);
+    if (!r && usarIA) {
       try {
         r = await responder(clienteId);
       } catch (e) {
@@ -97,21 +96,20 @@ export function crearConversacion(canal) {
     if (usarIA) programarMemoria(clienteId, r.huboReserva);
   }
 
-  async function comandoDueno(texto) {
-    const t = texto.trim().toLowerCase();
-    if (!t.startsWith('agenda')) return false;
-    const cfg = negocio();
-    const hoy = ahora(cfg.zona_horaria).fecha;
-    const fecha = t.includes('mañana') || t.includes('manana') ? sumarDias(hoy, 1) : hoy;
-    await canal.enviar(normalizarTelefono(cfg.telefono_dueno), textoAgenda(fecha));
-    return true;
+  const api = { enviarYGuardar, avisarDueno, programarMemoria, tareas: null };
+
+  /** Mensajes del dueño: comandos (agenda, corte sin cita, respuesta al cierre). */
+  async function atenderDueno(texto, telefonoRespuesta) {
+    const respuesta = procesarMensajeDueno(texto, { reenviarCierre: () => api.tareas?.enviarCierreDia() });
+    if (respuesta) await canal.enviar(telefonoRespuesta, respuesta);
+    return Boolean(respuesta) || /^cierre$/i.test(texto.trim());
   }
 
   canal.on('mensaje', async ({ telefono, nombrePerfil, texto, waId }) => {
     try {
       const cfg = negocio();
       if (cfg.telefono_dueno && normalizarTelefono(telefono) === normalizarTelefono(cfg.telefono_dueno)) {
-        if (await comandoDueno(texto)) return;
+        if (await atenderDueno(texto, normalizarTelefono(telefono))) return;
       }
       const cliente = crearOObtenerCliente(telefono, { nombre_perfil: nombrePerfil || undefined });
       guardarMensaje(cliente.id, 'cliente', texto, waId);
@@ -139,5 +137,10 @@ export function crearConversacion(canal) {
     }
   });
 
-  return { enviarYGuardar, avisarDueno, programarMemoria };
+  // El dueño se escribe a sí mismo (cuando el WhatsApp del negocio es su propio número).
+  canal.on('mensaje_dueno', async ({ telefono, texto }) => {
+    try { await atenderDueno(texto, telefono); } catch (e) { registrarEvento('conversacion_error', e.message); }
+  });
+
+  return api;
 }

@@ -41,6 +41,7 @@
         <button id="imprimirAgenda" class="sec">Imprimir</button>
         <a id="csvAgenda" class="boton sec" href="#">Descargar Excel (CSV)</a>
         <button id="enviarAgenda" class="sec">Enviarla por WhatsApp</button>
+        <button id="enviarCierre" class="sec">Hacer el cierre del día ahora</button>
       </div>
 
       <details class="tarjeta no-imprimir" id="nuevaCitaBox">
@@ -152,7 +153,20 @@
           </div>
         </fieldset>
 
-        <fieldset class="tarjeta"><legend>6. Cómo debe hablar el asistente</legend>
+        <fieldset class="tarjeta"><legend>6. Asistencia y faltas</legend>
+          <div class="rejilla">
+            <label class="check"><input type="checkbox" name="pedir_confirmacion"> Pedir confirmación en el aviso del día anterior</label>
+            <label class="check"><input type="checkbox" name="aviso_2h_antes"> Si no confirmó, volver a preguntar 2 horas antes</label>
+            <label class="check"><input type="checkbox" name="cierre_dia"> Al cerrar, preguntarle al dueño quién no vino</label>
+            <label>Enviar el cierre (minutos después de la hora de cierre)<input type="number" name="minutos_despues_cierre" min="0" max="120"></label>
+            <label class="check"><input type="checkbox" name="seguimiento_faltas"> Al día siguiente, escribir a quien no vino para reagendar</label>
+            <label>Faltas para avisarte (⚠️) cuando reserve<input type="number" name="faltas_confirmacion_obligatoria" min="1" max="10"></label>
+            <label>Faltas para que el barbero apruebe sus citas (0 = nunca)<input type="number" name="faltas_requiere_aprobacion" min="0" max="10"></label>
+            <label class="check"><input type="checkbox" name="aprender_ritmo"> Aprender cada cuánto se corta cada cliente</label>
+          </div>
+        </fieldset>
+
+        <fieldset class="tarjeta"><legend>7. Cómo debe hablar el asistente</legend>
           <div class="rejilla">
             <label class="ancho">Tono<textarea name="tono" rows="2"></textarea></label>
             <label class="ancho">Política de cancelación<textarea name="politica_cancelacion" rows="2"></textarea></label>

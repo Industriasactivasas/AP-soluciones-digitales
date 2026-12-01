@@ -53,6 +53,8 @@ Entrégale esta lista al dueño de la barbería. Con estas respuestas se llena l
 | Cada cuánto empiezan los turnos (ej. cada 20 o 30 minutos) | |
 | Política de cancelación (ej. avisar 2 horas antes) | |
 | ¿Se atiende sin cita (por orden de llegada)? | |
+| ¿Quién responde el cierre del día (quién no vino)? (por defecto el dueño) | |
+| ¿Cuántas faltas para avisar? ¿Cuántas para que el barbero apruebe sus citas? (por defecto 2 y 3) | |
 
 ## 6. Cómo debe hablar el asistente
 | Pregunta | Respuesta |

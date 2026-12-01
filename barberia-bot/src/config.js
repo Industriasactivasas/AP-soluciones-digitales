@@ -39,13 +39,13 @@ export const NEGOCIO_POR_DEFECTO = {
   codigo_pais: '57',
   zona_horaria: 'America/Bogota',
   horario: {
-    domingo: null,
-    lunes: { abre: '09:00', cierra: '19:00', descanso_inicio: '13:00', descanso_fin: '14:00' },
-    martes: { abre: '09:00', cierra: '19:00', descanso_inicio: '13:00', descanso_fin: '14:00' },
-    miercoles: { abre: '09:00', cierra: '19:00', descanso_inicio: '13:00', descanso_fin: '14:00' },
-    jueves: { abre: '09:00', cierra: '19:00', descanso_inicio: '13:00', descanso_fin: '14:00' },
-    viernes: { abre: '09:00', cierra: '20:00', descanso_inicio: '13:00', descanso_fin: '14:00' },
-    sabado: { abre: '08:00', cierra: '20:00', descanso_inicio: '', descanso_fin: '' },
+    lunes: { abre: '09:00', cierra: '21:00', descanso_inicio: '13:00', descanso_fin: '14:00' },
+    martes: { abre: '09:00', cierra: '21:00', descanso_inicio: '13:00', descanso_fin: '14:00' },
+    miercoles: { abre: '09:00', cierra: '21:00', descanso_inicio: '13:00', descanso_fin: '14:00' },
+    jueves: { abre: '09:00', cierra: '21:00', descanso_inicio: '13:00', descanso_fin: '14:00' },
+    viernes: { abre: '09:00', cierra: '21:00', descanso_inicio: '13:00', descanso_fin: '14:00' },
+    sabado: { abre: '09:00', cierra: '19:00', descanso_inicio: '', descanso_fin: '' },
+    domingo: { abre: '09:00', cierra: '19:00', descanso_inicio: '', descanso_fin: '' },
   },
   barberos: [
     { nombre: 'Barbero 1', telefono: '', dias_libres: [], activo: true },
@@ -66,6 +66,18 @@ export const NEGOCIO_POR_DEFECTO = {
   recordatorio_dia_antes: true,
   hora_recordatorio_dia_antes: '18:00',
   pausa_bot_horas: 6,
+  // Confirmación de asistencia
+  pedir_confirmacion: true,
+  aviso_2h_antes: true,
+  // Cierre del día: a la hora de cierre le pregunta al dueño quién no vino
+  cierre_dia: true,
+  minutos_despues_cierre: 0,
+  // Clientes que faltan
+  seguimiento_faltas: true,
+  faltas_confirmacion_obligatoria: 2,
+  faltas_requiere_aprobacion: 3,
+  // Aprender cada cuánto se corta cada cliente (necesita al menos 3 cortes registrados)
+  aprender_ritmo: true,
   tono: 'Cercano y amable, tutea al cliente, frases cortas como en WhatsApp, máximo 1 o 2 emojis.',
   politica_cancelacion: 'Si no puedes asistir, avísanos con al menos 2 horas de anticipación.',
   info_adicional: 'Medios de pago: efectivo y transferencia.',

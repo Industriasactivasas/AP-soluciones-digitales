@@ -26,13 +26,32 @@ Sistema que se instala en un computador de la barbería, se conecta a su WhatsAp
 
 Los agentes con IA usan la API de Claude (Anthropic) solo si se configura una clave. En todos los modos, cada mensaje queda guardado y la agenda nunca la "inventa" la IA: las horas libres y las reservas se validan en la base de datos (horario, descansos, días libres de cada barbero, citas cruzadas).
 
+## Asistencia: sabe quién vino y quién no
+
+| Cuándo | Qué hace | Quién responde |
+|---|---|---|
+| Día anterior, 6 p. m. | Recuerda la cita y pide confirmar (*1. Sí / 2. No puedo*). Si cancela, libera el espacio y avisa al dueño. | Cliente |
+| 2 horas antes | Si no confirmó, vuelve a preguntar. En la agenda queda ✅ *Confirmó* o ⏳ *Sin confirmar*. | Cliente |
+| Hora de cierre (9 p. m. entre semana, 7 p. m. fines de semana) | Le manda al dueño la lista del día numerada: *"¿Alguien no vino? Responde con los números o 'todos'"*. | Dueño |
+| Día siguiente, 10 a. m. | Le escribe a quien no vino para reagendar. | Automático |
+
+- Si el dueño no responde el cierre, al día siguiente se dan todos por atendidos.
+- Quien no vino suma una **falta** y su fecha de último corte no cambia (el recordatorio de 15 días sigue contando desde su corte real).
+- Con 2 faltas, al dueño le llega ⚠️ cuando ese cliente reserva. Con 3, el asistente no le agenda solo: le pasa la solicitud al barbero para que la apruebe. Ambos números se cambian en Configuración.
+- **Clientes sin cita:** el dueño escribe al WhatsApp del negocio `corte 3001234567 Nombre` (uno por línea) y queda registrado; su recordatorio sale cuando corresponde.
+- **Ritmo de cada cliente:** con 3 o más cortes registrados aprende cada cuánto se corta cada uno (ej. cada 12 días) y le recuerda en ese momento en vez de a los 15 días fijos.
+
+### Comandos del dueño por WhatsApp
+Escribiendo al número del negocio desde el WhatsApp del dueño:
+- `agenda` / `agenda mañana` — lista de cortes
+- `corte 3001234567 Nombre` — registrar un corte sin cita
+- `cierre` — volver a recibir la lista del día para marcar quién no vino
+- `ayuda` — ver los comandos
+
 ## Funciones extra incluidas
 
 - Si el dueño responde un chat a mano desde el celular, el asistente se hace a un lado con ese cliente por unas horas.
 - Junta varios mensajes seguidos del cliente y responde una sola vez.
-- Recordatorio de la cita el día anterior.
-- Las citas pasadas se marcan como atendidas solas (el dueño puede marcar "No vino" o "Cancelar").
-- El dueño puede escribirle `agenda` o `agenda mañana` al WhatsApp del negocio para recibir la lista.
 - Si el computador estuvo apagado a la hora programada, la tarea se hace al encenderlo (sin escribir de noche).
 - Los recordatorios masivos salen espaciados para cuidar el número de bloqueos.
 

@@ -156,10 +156,63 @@ export function cambiarEstadoCita(id, estado) {
   if (!validos.includes(estado)) throw new Error('Estado inválido');
   const cita = citaPorId(id);
   if (!cita) throw new Error('La cita no existe');
+  if (cita.estado === estado) return cita;
   bd().prepare("UPDATE citas SET estado = ?, actualizado = datetime('now') WHERE id = ?").run(estado, id);
+  const cliente = clientePorId(cita.cliente_id);
+  // Conteo de faltas
+  if (estado === 'no_asistio') actualizarCliente(cliente.id, { faltas: Number(cliente.faltas || 0) + 1 });
+  if (cita.estado === 'no_asistio') actualizarCliente(cliente.id, { faltas: Math.max(0, Number(cliente.faltas || 0) - 1) });
+  // Fecha del último corte
   if (estado === 'completada') registrarCorte(cita.cliente_id, cita.fecha);
+  else if (cita.estado === 'completada') recalcularUltimoCorte(cita.cliente_id, cita.fecha);
   registrarEvento('cita_estado', `#${id} -> ${estado}`);
   return citaPorId(id);
+}
+
+/** Si una cita que se había dado por atendida resulta que no fue, se corrige la fecha del último corte. */
+function recalcularUltimoCorte(clienteId, fechaQuitada) {
+  const c = clientePorId(clienteId);
+  if (c?.ultimo_corte !== fechaQuitada) return;
+  const otra = bd().prepare(`SELECT MAX(fecha) AS f FROM citas WHERE cliente_id = ? AND estado = 'completada'`).get(clienteId)?.f;
+  if (otra) actualizarCliente(clienteId, { ultimo_corte: otra });
+  aprenderRitmo(clienteId);
+}
+
+/**
+ * Aprende cada cuánto se corta el cliente: la mediana de los días entre sus últimos cortes
+ * (mínimo 3 cortes registrados). Queda entre 7 y 60 días.
+ */
+export function aprenderRitmo(clienteId, cfg = negocio()) {
+  if (cfg.aprender_ritmo === false) return null;
+  const fechas = bd().prepare(`SELECT DISTINCT fecha FROM citas WHERE cliente_id = ? AND estado = 'completada'
+    ORDER BY fecha DESC LIMIT 7`).all(clienteId).map((x) => x.fecha).reverse();
+  if (fechas.length < 3) { actualizarCliente(clienteId, { intervalo_aprendido: null }); return null; }
+  const saltos = fechas.slice(1).map((f, i) => diasEntre(fechas[i], f)).filter((d) => d >= 3).sort((x, y) => x - y);
+  if (saltos.length < 2) return null;
+  const mitad = Math.floor(saltos.length / 2);
+  const mediana = saltos.length % 2 ? saltos[mitad] : Math.round((saltos[mitad - 1] + saltos[mitad]) / 2);
+  const ritmo = Math.min(60, Math.max(7, mediana));
+  actualizarCliente(clienteId, { intervalo_aprendido: ritmo });
+  return ritmo;
+}
+
+/** Registra un corte de alguien que llegó sin cita (queda en el historial y reinicia su recordatorio). */
+export function registrarCorteSinCita({ clienteId, servicio, barbero }, cfg = negocio()) {
+  const hoy = ahora(cfg.zona_horaria);
+  const s = buscarServicio(servicio, cfg) || cfg.servicios[0];
+  const b = (barbero && buscarBarbero(barbero, cfg)) || (barberosActivos(cfg).length === 1 ? barberosActivos(cfg)[0] : null);
+  const r = bd().prepare(`INSERT INTO citas (cliente_id, fecha, hora, duracion_min, servicio, barbero, precio, estado, origen, confirmacion)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'completada', 'sin_cita', 'confirmada')`)
+    .run(clienteId, hoy.fecha, hoy.hora, Number(s?.duracion_min || 30), s?.nombre || 'Corte', b?.nombre || 'Sin asignar', s?.precio ?? null);
+  registrarCorte(clienteId, hoy.fecha);
+  registrarEvento('corte_sin_cita', `cliente ${clienteId}`);
+  return citaPorId(Number(r.lastInsertRowid));
+}
+
+/** ¿El cliente ha faltado tanto que el barbero debe aprobar sus nuevas citas? */
+export function requiereAprobacion(cliente, cfg = negocio()) {
+  const limite = Number(cfg.faltas_requiere_aprobacion || 0);
+  return limite > 0 && Number(cliente?.faltas || 0) >= limite;
 }
 
 export function reprogramarCita(id, { fecha, hora, barbero }, cfg = negocio()) {
@@ -188,20 +241,23 @@ export function registrarCorte(clienteId, fecha) {
   if (!c.ultimo_corte || fecha >= c.ultimo_corte) {
     actualizarCliente(clienteId, { ultimo_corte: fecha, recordatorios_ciclo: 0 });
   }
+  aprenderRitmo(clienteId);
 }
 
-/** Marca como completadas las citas cuya hora ya terminó (salvo que el dueño las marque distinto). */
+/**
+ * Las citas de días anteriores que nadie marcó se dan por atendidas.
+ * (Las de hoy esperan al cierre del día, donde el dueño dice quién no vino.)
+ */
 export function completarCitasPasadas(cfg = negocio()) {
   const hoy = ahora(cfg.zona_horaria);
-  const pendientes = bd().prepare(`SELECT * FROM citas WHERE estado = 'reservada' AND fecha <= ?`).all(hoy.fecha)
-    .filter((c) => c.fecha < hoy.fecha || aMinutos(c.hora) + c.duracion_min <= hoy.minutos);
+  const pendientes = bd().prepare(`SELECT * FROM citas WHERE estado = 'reservada' AND fecha < ?`).all(hoy.fecha);
   for (const c of pendientes) cambiarEstadoCita(c.id, 'completada');
   return pendientes.length;
 }
 
 /** Lista de cortes de un día, con datos y memoria de cada cliente. */
 export function agendaDelDia(fecha) {
-  return bd().prepare(`SELECT ci.*, cl.nombre, cl.nombre_perfil, cl.telefono, cl.memoria, cl.preferencias, cl.notas AS notas_cliente
+  return bd().prepare(`SELECT ci.*, cl.nombre, cl.nombre_perfil, cl.telefono, cl.memoria, cl.preferencias, cl.notas AS notas_cliente, cl.faltas
     FROM citas ci JOIN clientes cl ON cl.id = ci.cliente_id
     WHERE ci.fecha = ? AND ci.estado != 'cancelada'
     ORDER BY ci.hora, ci.barbero`).all(fecha);

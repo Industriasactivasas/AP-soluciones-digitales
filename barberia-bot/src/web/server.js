@@ -111,6 +111,9 @@ export function crearServidor({ canal, conversacion, tareas }) {
   api.post('/agenda/enviar', async (req, res) => {
     try { res.json(await tareas.enviarAgendaDiaria(req.body?.fecha)); } catch (e) { res.status(500).json({ error: e.message }); }
   });
+  api.post('/cierre/enviar', async (req, res) => {
+    try { res.json(await tareas.enviarCierreDia()); } catch (e) { res.status(500).json({ error: e.message }); }
+  });
   api.get('/disponibilidad', (req, res) => {
     const { fecha, servicio, barbero } = req.query;
     res.json(disponibilidad({ fecha, servicio, barbero: barbero || undefined }));
@@ -153,7 +156,7 @@ export function crearServidor({ canal, conversacion, tareas }) {
     } catch (e) { res.status(400).json({ error: e.message }); }
   });
   api.put('/clientes/:id', (req, res) => {
-    const permitidos = ['nombre', 'barbero_preferido', 'notas', 'intervalo_dias', 'recordatorios_activos', 'memoria'];
+    const permitidos = ['nombre', 'barbero_preferido', 'notas', 'intervalo_dias', 'recordatorios_activos', 'memoria', 'faltas'];
     const cambios = Object.fromEntries(Object.entries(req.body || {}).filter(([k]) => permitidos.includes(k)));
     const id = Number(req.params.id);
     if (req.body?.ultimo_corte !== undefined) {

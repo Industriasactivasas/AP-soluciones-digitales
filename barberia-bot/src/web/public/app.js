@@ -94,7 +94,11 @@ async function cargarAgenda() {
         let prefs = null;
         try { prefs = c.preferencias ? JSON.parse(c.preferencias) : null; } catch { /* nada */ }
         const nota = [prefs?.estilo_corte, c.notas, c.notas_cliente].filter(Boolean).join(' · ');
-        const etiqueta = c.estado === 'reservada' ? '' : `<span class="etiqueta ${c.estado === 'completada' ? 'ok' : 'alerta'}">${ESTADOS[c.estado]}</span>`;
+        let etiqueta = c.estado === 'reservada'
+          ? (c.confirmacion === 'confirmada' ? '<span class="etiqueta ok">✅ Confirmó</span>' : c.confirmacion === 'pendiente' ? '<span class="etiqueta alerta">⏳ Sin confirmar</span>' : '')
+          : `<span class="etiqueta ${c.estado === 'completada' ? 'ok' : 'alerta'}">${ESTADOS[c.estado]}</span>`;
+        if (Number(c.faltas)) etiqueta += `<span class="etiqueta alerta">⚠️ ${c.faltas} falta(s)</span>`;
+        if (c.origen === 'sin_cita') etiqueta += '<span class="etiqueta">Sin cita</span>';
         return `<div class="cita ${c.estado}">
           <div class="hora">${horaBonita(c.hora)}</div>
           <div class="quien"><b>${esc(c.nombre || c.nombre_perfil || 'Sin nombre')}</b>${etiqueta}
@@ -126,6 +130,13 @@ $('#enviarAgenda').onclick = async () => {
   try {
     const r = await enviarJSON('/agenda/enviar', 'POST', { fecha: $('#fechaAgenda').value });
     aviso(r.destinos ? `Agenda enviada a ${r.destinos} número(s)` : 'Configura el WhatsApp del dueño en Configuración');
+  } catch (err) { aviso(err.message); }
+};
+
+$('#enviarCierre').onclick = async () => {
+  try {
+    const r = await enviarJSON('/cierre/enviar', 'POST', {});
+    aviso(r.enviado ? 'Cierre enviado al WhatsApp del dueño' : r.motivo);
   } catch (err) { aviso(err.message); }
 };
 
@@ -188,7 +199,9 @@ async function verCliente(id) {
       <label>Último corte<input type="date" name="ultimo_corte" value="${esc(c.ultimo_corte)}"></label>
       <label>Barbero preferido<input name="barbero_preferido" value="${esc(c.barbero_preferido)}"></label>
       <label>Recordar cada (días)<input type="number" name="intervalo_dias" value="${esc(c.intervalo_dias)}" placeholder="${config.intervalo_recordatorio_dias}"></label>
+      <label>Veces que no vino<input type="number" name="faltas" min="0" value="${esc(c.faltas || 0)}"></label>
       <label class="check"><input type="checkbox" name="recordatorios_activos" ${c.recordatorios_activos ? 'checked' : ''}> Recibe recordatorios</label>
+      <p class="ancho ayuda" style="margin:0">${c.intervalo_aprendido ? `🔁 Ritmo aprendido: se corta cada <b>${c.intervalo_aprendido} días</b>.` : '🔁 Ritmo: aún no hay suficientes cortes (se aprende con 3 o más).'} ${c.intervalo_dias ? `Se usa el valor puesto a mano: ${c.intervalo_dias} días.` : ''}</p>
       <label class="ancho">Notas del barbero<textarea name="notas" rows="2">${esc(c.notas)}</textarea></label>
       <div class="ancho acciones" style="margin:0">
         <button type="submit">Guardar ficha</button>
@@ -210,6 +223,7 @@ async function verCliente(id) {
     const d = Object.fromEntries(new FormData(e.target));
     d.recordatorios_activos = e.target.recordatorios_activos.checked ? 1 : 0;
     d.intervalo_dias = d.intervalo_dias ? Number(d.intervalo_dias) : null;
+    d.faltas = Number(d.faltas || 0);
     await enviarJSON(`/clientes/${id}`, 'PUT', d);
     aviso('Ficha guardada');
     cargarClientes();

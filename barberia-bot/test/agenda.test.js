@@ -29,7 +29,7 @@ test('disponibilidad respeta horario, descanso y días libres', () => {
   assert.equal(libres[0].hora, '09:00');
   assert.ok(libres.every((x) => !x.barberos.includes('Pedro')), 'Pedro descansa los martes');
   assert.ok(!libres.some((x) => x.hora === '13:00'), 'no se ofrece en el descanso');
-  assert.ok(libres.every((x) => x.hora <= '18:20'), 'el corte de 40 min debe terminar antes del cierre');
+  assert.ok(libres.every((x) => x.hora <= '20:20'), 'el corte de 40 min debe terminar antes del cierre');
 });
 
 test('no permite reservas cruzadas y asigna barbero libre', () => {

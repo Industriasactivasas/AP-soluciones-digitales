@@ -11,12 +11,16 @@ export function clientesParaRecordar(cfg = negocio(), hoy = ahora(cfg.zona_horar
     SELECT c.* FROM clientes c
     WHERE c.recordatorios_activos = 1 AND c.ultimo_corte IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM citas ci WHERE ci.cliente_id = c.id AND ci.estado = 'reservada' AND ci.fecha >= ?)
-  `).all(hoy);
+      -- no juntar con otro mensaje automático reciente (aviso de cita, seguimiento de falta)
+      AND NOT EXISTS (SELECT 1 FROM mensajes m WHERE m.cliente_id = c.id AND m.rol = 'recordatorio' AND m.fecha > ?
+        AND (c.ultimo_recordatorio IS NULL OR substr(c.ultimo_recordatorio, 1, 10) <= c.ultimo_corte))
+  `).all(hoy, new Date(Date.now() - 3 * 86400_000).toISOString());
 
   const max = Number(cfg.max_recordatorios_por_ciclo || 1);
   const insistir = Number(cfg.dias_entre_insistencias || 7);
   return candidatos.filter((c) => {
-    const intervalo = Number(c.intervalo_dias || cfg.intervalo_recordatorio_dias || 15);
+    // Prioridad: lo que puso el dueño a mano > el ritmo aprendido del cliente > lo general.
+    const intervalo = Number(c.intervalo_dias || c.intervalo_aprendido || cfg.intervalo_recordatorio_dias || 15);
     const dias = diasEntre(c.ultimo_corte, hoy);
     if (dias < intervalo) return false;
     // ¿Ya se le escribió en este ciclo?

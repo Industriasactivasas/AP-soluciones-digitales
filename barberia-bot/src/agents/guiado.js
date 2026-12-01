@@ -5,7 +5,7 @@
 import { negocio, clientePorId, actualizarCliente, registrarEvento } from '../db.js';
 import {
   disponibilidad, crearCita, citasFuturasDeCliente, cambiarEstadoCita, reprogramarCita,
-  barberosActivos, motivoNoDisponible, buscarServicio,
+  barberosActivos, motivoNoDisponible, buscarServicio, requiereAprobacion,
 } from '../agenda.js';
 import {
   interpretarFecha, interpretarHora, interpretarPeriodo, interpretarOpcion, interpretarServicio,
@@ -16,7 +16,9 @@ import { ahora, fechaLarga, horaBonita, sumarDias, aMinutos, DIAS } from '../tie
 const precio = (n) => (n || n === 0 ? `$${Number(n).toLocaleString('es-CO')}` : '');
 const primerNombre = (c) => (c.nombre || '').split(' ')[0];
 const lista = (opciones) => opciones.map((o, i) => `${i + 1}. ${o}`).join('\n');
-const VIGENCIA_MIN = 120; // una conversación a medias se olvida después de 2 horas
+const VIGENCIA_MIN = 120;
+export const avisoFaltas = (cliente, cfg) => (Number(cliente.faltas || 0) >= Number(cfg.faltas_confirmacion_obligatoria || 99)
+  ? ` ⚠️ Ojo: ha faltado ${cliente.faltas} veces` : ''); // una conversación a medias se olvida después de 2 horas
 
 function menu(cfg, cliente, saludo = true) {
   const hola = saludo ? `¡Hola${primerNombre(cliente) ? ` ${primerNombre(cliente)}` : ''}! 👋 Bienvenido a *${cfg.nombre}*.\n` : '';
@@ -271,9 +273,14 @@ export function responderGuiado(clienteId, textoCliente, { cfg = negocio() } = {
             reiniciar(); estado.paso = 'inicio';
             return responder(`✅ ¡Listo! Tu cita quedó para el *${fechaLarga(n.fecha)}* a las *${horaBonita(n.hora)}* con ${n.barbero}.`);
           }
+          if (requiereAprobacion(cliente, cfg)) {
+            r.pasarAHumano = `quiere cita: ${d.servicio}${d.barbero ? ` con ${d.barbero}` : ''} el ${fechaLarga(d.fecha)} a las ${horaBonita(d.hora)}. Tiene ${cliente.faltas} faltas, por eso no se agendó sola: créala desde el panel si la apruebas`;
+            reiniciar(); estado.paso = 'inicio';
+            return responder('Listo, ya le pasé tu solicitud a un barbero para que te confirme el espacio en un momento. 🙌');
+          }
           const c = crearCita({ clienteId, fecha: d.fecha, hora: d.hora, servicio: d.servicio, barbero: d.barbero || undefined }, cfg);
           r.huboReserva = true;
-          r.avisosDueno.push(`📅 Nueva cita: ${nombreCliente} — ${fechaLarga(c.fecha)} ${horaBonita(c.hora)}, ${c.servicio} con ${c.barbero}`);
+          r.avisosDueno.push(`📅 Nueva cita: ${nombreCliente} — ${fechaLarga(c.fecha)} ${horaBonita(c.hora)}, ${c.servicio} con ${c.barbero}${avisoFaltas(cliente, cfg)}`);
           reiniciar(); estado.paso = 'inicio';
           const dir = cfg.direccion ? `\n📍 ${cfg.direccion}` : '';
           const politica = cfg.politica_cancelacion ? `\n${cfg.politica_cancelacion}` : '';

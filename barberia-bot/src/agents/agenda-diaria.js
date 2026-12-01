@@ -5,7 +5,7 @@ import { agendaDelDia } from '../agenda.js';
 import { negocio } from '../db.js';
 import { fechaLarga, horaBonita } from '../tiempo.js';
 
-const ESTADOS = { reservada: '', completada: ' ✅', no_asistio: ' 🚫 no asistió', cancelada: ' ❌' };
+const ESTADOS = { reservada: '', completada: ' ✔️ atendido', no_asistio: ' 🚫 no vino', cancelada: ' ❌' };
 
 function notaCorta(cita) {
   const notas = [];
@@ -32,7 +32,9 @@ export function textoAgenda(fecha, { barbero = null, cfg = negocio() } = {}) {
     const lineas = lista.map((c) => {
       const nombre = c.nombre || c.nombre_perfil || c.telefono;
       const nota = notaCorta(c);
-      return `• ${horaBonita(c.hora)} — ${nombre} — ${c.servicio}${ESTADOS[c.estado] || ''}${nota ? `\n   📝 ${nota}` : ''}`;
+      const conf = c.estado === 'reservada' ? (c.confirmacion === 'confirmada' ? ' ✅ confirmó' : c.confirmacion === 'pendiente' ? ' ⏳ sin confirmar' : '') : '';
+      const faltas = Number(c.faltas || 0) ? ` ⚠️ ${c.faltas} falta(s)` : '';
+      return `• ${horaBonita(c.hora)} — ${nombre} — ${c.servicio}${ESTADOS[c.estado] || ''}${conf}${faltas}${c.origen === 'sin_cita' ? ' (sin cita)' : ''}${nota ? `\n   📝 ${nota}` : ''}`;
     });
     return `*${b}* (${lista.length})\n${lineas.join('\n')}`;
   });

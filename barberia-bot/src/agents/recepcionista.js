@@ -9,8 +9,9 @@ import {
 } from '../db.js';
 import {
   disponibilidad, proximosDiasConEspacio, crearCita, citasFuturasDeCliente, citaPorId,
-  cambiarEstadoCita, reprogramarCita, historialCitas, barberosActivos,
+  cambiarEstadoCita, reprogramarCita, historialCitas, barberosActivos, requiereAprobacion,
 } from '../agenda.js';
+import { avisoFaltas } from './guiado.js';
 import { ahora, fechaLarga, horaBonita, sumarDias, DIAS } from '../tiempo.js';
 
 const precio = (n) => (n || n === 0 ? `$${Number(n).toLocaleString('es-CO')}` : 'consultar');
@@ -74,6 +75,7 @@ function fichaCliente(cliente, cfg) {
     `Barbero preferido: ${cliente.barbero_preferido || '(sin definir)'}`,
     `Último corte: ${cliente.ultimo_corte || '(sin registro)'}`,
     `Recordatorios: ${cliente.recordatorios_activos ? 'activos' : 'pausados por el cliente'}`,
+    Number(cliente.faltas || 0) ? `Veces que no vino a su cita: ${cliente.faltas}` : null,
     `Resumen de lo conversado antes: ${cliente.memoria || '(cliente nuevo, sin historial)'}`,
     prefs ? `Preferencias: ${JSON.stringify(prefs)}` : null,
     cliente.notas ? `Notas del barbero: ${cliente.notas}` : null,
@@ -138,10 +140,13 @@ function crearHerramientas(ctx) {
         notas: z.string().optional().describe('Detalles del corte que pidió el cliente'),
       }),
       run: async ({ fecha, hora, servicio, barbero, notas }) => {
+        if (requiereAprobacion(cliente(), cfg)) {
+          return fallo(`Este cliente ha faltado ${cliente().faltas} veces: no puedes agendarle directamente. Usa pasar_a_humano con los datos de la cita que pidió y dile que un barbero le confirma el espacio.`);
+        }
         try {
           const cita = crearCita({ clienteId: ctx.clienteId, fecha, hora, servicio, barbero, notas }, cfg);
           ctx.huboReserva = true;
-          ctx.avisosDueno.push(`📅 Nueva cita: ${cliente().nombre || cliente().telefono} — ${fechaLarga(cita.fecha)} ${horaBonita(cita.hora)}, ${cita.servicio} con ${cita.barbero}`);
+          ctx.avisosDueno.push(`📅 Nueva cita: ${cliente().nombre || cliente().telefono} — ${fechaLarga(cita.fecha)} ${horaBonita(cita.hora)}, ${cita.servicio} con ${cita.barbero}${avisoFaltas(cliente(), cfg)}`);
           return ok({ cita: { id: cita.id, dia: fechaLarga(cita.fecha), hora: horaBonita(cita.hora), servicio: cita.servicio, barbero: cita.barbero, precio: precio(cita.precio) } });
         } catch (e) {
           return fallo(e.message);

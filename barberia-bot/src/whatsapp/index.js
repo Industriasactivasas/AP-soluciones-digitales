@@ -105,7 +105,10 @@ export class CanalWhatsApp extends EventEmitter {
     if (this.enviadosPorBot.has(id) || enCurso?.has(msg.body)) return; // lo envió el bot
     if (msg.type !== 'chat' || !msg.body) return;
     const { telefono } = await this.#telefonoDeChat(msg, msg.to);
-    if (telefono === this.estado.numero) return; // notas a uno mismo
+    if (telefono === this.estado.numero) { // el dueño se escribe a sí mismo: puede ser un comando
+      this.emit('mensaje_dueno', { telefono, texto: msg.body });
+      return;
+    }
     this.emit('mensaje_propio', { telefono, texto: msg.body, waId: id });
   }
 

@@ -76,8 +76,16 @@ export function abrirBD(ruta = path.join(entorno.carpetaDatos, 'barberia.db')) {
     );
   `);
   // Migraciones de versiones anteriores
-  const columnas = db.prepare('PRAGMA table_info(clientes)').all().map((c) => c.name);
-  if (!columnas.includes('estado_chat')) db.exec('ALTER TABLE clientes ADD COLUMN estado_chat TEXT');
+  const agregar = (tabla, columna, tipo) => {
+    const existentes = db.prepare(`PRAGMA table_info(${tabla})`).all().map((c) => c.name);
+    if (!existentes.includes(columna)) db.exec(`ALTER TABLE ${tabla} ADD COLUMN ${columna} ${tipo}`);
+  };
+  agregar('clientes', 'estado_chat', 'TEXT');
+  agregar('clientes', 'faltas', 'INTEGER NOT NULL DEFAULT 0');
+  agregar('clientes', 'intervalo_aprendido', 'INTEGER');
+  agregar('citas', 'confirmacion', 'TEXT');               // null | pendiente | confirmada
+  agregar('citas', 'aviso_2h_enviado', 'INTEGER NOT NULL DEFAULT 0');
+  agregar('citas', 'seguimiento_enviado', 'INTEGER NOT NULL DEFAULT 0');
   return db;
 }
 
@@ -134,7 +142,7 @@ export function normalizarTelefono(telefono, codigoPais = negocio().codigo_pais)
 
 const CAMPOS_CLIENTE = ['nombre', 'nombre_perfil', 'barbero_preferido', 'ultimo_corte', 'intervalo_dias',
   'recordatorios_activos', 'ultimo_recordatorio', 'recordatorios_ciclo', 'memoria', 'preferencias',
-  'notas', 'bot_pausado_hasta', 'memoria_actualizada', 'estado_chat'];
+  'notas', 'bot_pausado_hasta', 'memoria_actualizada', 'estado_chat', 'faltas', 'intervalo_aprendido'];
 
 export function clientePorTelefono(telefono) {
   return bd().prepare('SELECT * FROM clientes WHERE telefono = ?').get(normalizarTelefono(telefono));
